@@ -1,0 +1,21 @@
+# Optional overlay: connect the MCP server to a netops-stack running on the same host.
+# Needed on Linux, where containers cannot reach ports published on 127.0.0.1.
+# Usage (start netops-stack first):
+#   cd netops-mcp-server
+#   docker compose -f docker-compose.yaml -f docker-compose.netops-stack.yaml up -d
+# In .env use the service names, and listen on all container interfaces (requires MCP_API_TOKEN):
+#   MCP_HOST=0.0.0.0
+#   PROMETHEUS_URL=http://prometheus:9090
+#   CLICKHOUSE_URL=http://netops-stack-clickstack:8123
+#
+# Compose names the network <project>_gnp-mgmt. Set NETOPS_STACK_NETWORK if the stack runs from a
+# folder that is not called netops-stack (see `docker network ls`).
+networks:
+  netops-stack:
+    external: true
+    name: ${NETOPS_STACK_NETWORK:-netops-stack_gnp-mgmt}
+
+services:
+  netops-mcp-server:
+    networks:
+      - netops-stack

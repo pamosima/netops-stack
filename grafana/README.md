@@ -9,7 +9,7 @@ Grafana provides **dashboards** over Prometheus (and optional datasources). It i
 
 ## Deploy
 
-Started with the base compose. Default port 3000 (or as mapped in compose). Log in and add or import dashboards; provisioning may auto-load datasources and dashboards from the repo.
+Started with the base compose. Open http://localhost:3000 on the host and log in as `admin` with the `GRAFANA_ADMIN_PASSWORD` from `.env`. The port is published on `127.0.0.1` only; see [Network access](../README.md#network-access). Then add or import dashboards; provisioning may auto-load datasources and dashboards from the repo.
 
 ## Related
 

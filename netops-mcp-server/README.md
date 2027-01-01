@@ -79,7 +79,29 @@ cd netops-mcp-server
 docker compose up -d
 ```
 
-The compose file adds `host.docker.internal:host-gateway` so from inside the container you can use `PROMETHEUS_URL=http://host.docker.internal:9090` (and similar for NetBox, ClickHouse) when those services run on the host.
+The compose file adds `host.docker.internal:host-gateway` so from inside the container you can use `PROMETHEUS_URL=http://host.docker.internal:9090` (and similar for NetBox, ClickHouse) when those services run on the host and listen on an address that containers can reach.
+
+### Connect to netops-stack on the same host
+
+netops-stack publishes Prometheus and ClickHouse on `127.0.0.1` only. On Linux, containers cannot reach those ports through `host.docker.internal`, so join the stack's network with the overlay:
+
+```bash
+# Start netops-stack first, then:
+cd netops-mcp-server
+docker compose -f docker-compose.yaml -f docker-compose.netops-stack.yaml up -d
+```
+
+Set these values in `.env`. Inside Docker the server must listen on `0.0.0.0`, which requires a token; the port is still published on `127.0.0.1` only:
+
+```bash
+MCP_HOST=0.0.0.0
+MCP_API_TOKEN=<your-token>
+PROMETHEUS_URL=http://prometheus:9090
+CLICKHOUSE_URL=http://netops-stack-clickstack:8123
+CLICKHOUSE_USER=mcp_reader
+```
+
+If the stack runs from a folder that is not called `netops-stack`, set `NETOPS_STACK_NETWORK` to its network name (see `docker network ls`).
 
 ## LibreChat (or other MCP client) in Docker
 

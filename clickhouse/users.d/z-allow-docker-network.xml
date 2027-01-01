@@ -1,5 +1,7 @@
 <?xml version="1.0"?>
-<!-- Override default user + add dedicated read-only MCP user. -->
+<!-- Override default user + add dedicated read-only MCP user.
+     Neither has a password, so access is limited to localhost and the stack's Docker network
+     (gnp-mgmt, 192.168.60.0/24). Set a password before you add other networks. -->
 <clickhouse>
   <users>
     <default replace="replace">
@@ -7,11 +9,7 @@
       <networks>
         <ip>::1</ip>
         <ip>127.0.0.1</ip>
-        <ip>10.0.0.0/8</ip>
         <ip>192.168.60.0/24</ip>
-        <ip>192.168.0.0/16</ip>
-        <ip>172.16.0.0/12</ip>
-        <ip>198.18.0.0/16</ip>
       </networks>
       <profile>default</profile>
       <quota>default</quota>
@@ -23,14 +21,15 @@
       <networks>
         <ip>::1</ip>
         <ip>127.0.0.1</ip>
-        <ip>10.0.0.0/8</ip>
         <ip>192.168.60.0/24</ip>
-        <ip>192.168.0.0/16</ip>
-        <ip>172.16.0.0/12</ip>
-        <ip>198.18.0.0/16</ip>
       </networks>
       <profile>mcp_readonly</profile>
       <quota>default</quota>
+      <!-- Read access to the default database only. Without further grants, table functions that
+           reach files or other hosts (file, url, s3, remote, ...) are denied. -->
+      <grants>
+        <query>GRANT SELECT ON default.*</query>
+      </grants>
     </mcp_reader>
   </users>
 
@@ -38,8 +37,6 @@
     <mcp_readonly>
       <readonly>2</readonly>
       <allow_ddl>0</allow_ddl>
-      <!-- Block dangerous table functions often used for file read / SSRF -->
-      <disabled_functions>file,url,urlCluster,urlFile,s3,s3Cluster,hdfs,hdfsCluster,remote,remoteSecure,mysql,postgresql,jdbc,odbc,mongodb,redis,s3Queue,deltaLake,iceberg</disabled_functions>
     </mcp_readonly>
   </profiles>
 </clickhouse>
