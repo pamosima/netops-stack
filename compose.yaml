@@ -1,3 +1,5 @@
+# Host ports are published on loopback only. Set NETOPS_BIND_ADDRESS in .env to change that;
+# these services have no or weak authentication, so restrict access with a firewall if you do.
 networks:
   gnp-mgmt:
     driver: bridge
@@ -15,7 +17,7 @@ services:
   gnmic-ingestor:
     image: ghcr.io/openconfig/gnmic:0.42.0
     ports:
-      - 9804:7890
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:9804:7890"
     volumes:
       - ./gnmic/gnmic-ingestor.yaml:/app/gnmic.yaml:ro
     command: ["--config", "/app/gnmic.yaml", "--log", "subscribe"]
@@ -25,7 +27,7 @@ services:
   gnmic-emitter:
     image: ghcr.io/openconfig/gnmic:0.42.0
     ports:
-      - 9806:7890
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:9806:7890"
     volumes:
       - ./gnmic/gnmic-emitter.yaml:/app/gnmic.yaml:ro
     command: '--config /app/gnmic.yaml --log subscribe'
@@ -35,9 +37,9 @@ services:
   nats:
     image: nats:latest
     ports:
-      - "4222:4222"
-      - "6222:6222"
-      - "8222:8222"
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:4222:4222"
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:6222:6222"
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:8222:8222"
     volumes:
       - ./nats/nats-server.conf:/nats-server.conf
       - ./nats/datastore:/data
@@ -48,7 +50,7 @@ services:
   nats-exporter:
     image: natsio/prometheus-nats-exporter:latest
     ports:
-      - "7777:7777"
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:7777:7777"
     command: '-varz -jsz=all http://nats:8222'
     networks:
       - gnp-mgmt
@@ -57,7 +59,7 @@ services:
     image: prom/prometheus:latest
     #user: 65534:65534
     ports:
-      - 9090:9090
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:9090:9090"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -73,13 +75,13 @@ services:
   grafana:
     image: grafana/grafana:latest
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=grafana
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
     volumes:
       - ./grafana/provisioning/datasource.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
       - ./grafana/provisioning/dashboards.yaml:/etc/grafana/provisioning/dashboards/default.yaml:ro
       - ./grafana/dashboards/:/var/lib/grafana/dashboards/
       - ./grafana/plugins/:/var/lib/grafana/plugins/
     ports:
-      - 3000:3000
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:3000:3000"
     networks:
       - gnp-mgmt

@@ -3,6 +3,7 @@
 # Ensure .env exists with NETBOX_URL, PROMETHEUS_URL, etc.
 # From inside the container, use host.docker.internal to reach services on the host
 # (e.g. PROMETHEUS_URL=http://host.docker.internal:9090).
+# For a netops-stack on the same Linux host, add docker-compose.netops-stack.yaml instead.
 #
 # Reachable from LibreChat: this service joins network 'mcp-server' (LibreChat docker-compose.override.yaml).
 # In LibreChat MCP config use: http://netops-mcp-server:8010/mcp

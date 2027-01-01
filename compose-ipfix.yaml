@@ -20,7 +20,7 @@ services:
       - "4739:4739/udp"   # IPFIX
       - "2055:2055/udp"   # NetFlow v9
       - "6343:6343/udp"   # sFlow
-      - "9081:8081"   # Prometheus metrics (host 9081 -> container 8081)
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:9081:8081"   # Prometheus metrics (host 9081 -> container 8081)
     networks:
       - gnp-mgmt
     # Single -listen: netflow handles both NetFlow v9 and IPFIX (no separate "ipfix" scheme)

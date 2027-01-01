@@ -94,13 +94,26 @@ cd netops-stack
 # 2. Configure environment
 cp .env.example .env
 # Set NETOPS_STACK_HOST to the IP or hostname where the stack runs
+# Set GRAFANA_ADMIN_PASSWORD (required, the stack does not start without it)
 
 # 3. Start base + ClickStack (HyperDX, ClickHouse, Prometheus)
 docker compose -f compose.yaml -f compose-clickstack.yaml up -d
 
 # 4. Open HyperDX (first use: create a user)
-# http://<host>:8080
+# http://localhost:8080
 ```
+
+### Network access
+
+The web UIs and internal ports (Grafana, HyperDX, Prometheus, ClickHouse, NATS, gNMIc) are published on `127.0.0.1` only. Syslog (UDP 514) and flow ports (UDP 4739, 2055, 6343) listen on all interfaces because devices send data to them.
+
+To open the UIs from another computer, use an SSH tunnel:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 -L 8080:127.0.0.1:8080 user@<host>
+```
+
+To publish the ports on the network instead, set `NETOPS_BIND_ADDRESS` in `.env` (for example `0.0.0.0`). Prometheus and NATS have no login, and ClickHouse accepts its users without a password, so restrict access with a firewall first.
 
 ### Optional overlays
 
@@ -161,6 +174,11 @@ Details: [netops-mcp-server/README.md](netops-mcp-server/README.md) (flows, tool
 
 Use the **netops-stack** profile in [network-mcp-docker-suite](https://github.com/pamosima/network-mcp-docker-suite) to run MCP servers that connect to this stack.
 
+MCP servers that run in Docker on Linux cannot reach ports published on `127.0.0.1`. Connect them to the stack's network instead, and use the service names `http://prometheus:9090` and `http://netops-stack-clickstack:8123`:
+
+- **NetOps MCP server:** use the overlay described in [netops-mcp-server/README.md](netops-mcp-server/README.md#connect-to-netops-stack-on-the-same-host).
+- **Other containers:** `docker network connect netops-stack_gnp-mgmt <container>`. The network name starts with the name of the folder the stack runs from.
+
 ## Documentation by folder
 
 Documentation lives in each component folder. Start here:
@@ -200,7 +218,10 @@ docker compose down
 
 See **[SECURITY.md](SECURITY.md)** for vulnerability reporting, supported versions, and branch-protection guidance (OpenSSF-aligned). This repo uses **CodeQL** (`.github/workflows/codeql.yml`) and **Dependabot** (`.github/dependabot.yml`).
 
-- No hardcoded credentials; use `.env` and GitLab CI/CD variables
+- Web UIs and internal ports are published on `127.0.0.1` by default; see [Network access](#network-access)
+- Set `GRAFANA_ADMIN_PASSWORD` in `.env`; there is no default password
+- ClickHouse users have no password and are limited to localhost and the stack's Docker network
+- Use `.env` and GitLab CI/CD variables for credentials; replace the lab credentials in `gnmic/gnmic-ingestor.yaml`
 - Store `ANSIBLE_USER`, `ANSIBLE_PASSWORD`, `GITLAB_PUSH_TOKEN`, NetBox tokens in CI variables (masked)
 - Python deps: lockfiles — `netops-mcp-server/uv.lock`, compiled `gitlab/requirements.txt` / `clickhouse/requirements-export.txt`; Docker base images pinned by digest
 - For production: use secrets management, restrict network access, and follow [gitlab/README.md](gitlab/README.md) hardening

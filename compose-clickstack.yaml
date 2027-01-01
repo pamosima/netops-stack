@@ -4,11 +4,11 @@
 #
 # Usage:
 #   docker compose -f compose.yaml -f compose-clickstack.yaml up -d
-# Then open http://<host>:8080 to create a user and use the HyperDX UI.
+# Then open http://localhost:8080 on the host to create a user and use the HyperDX UI.
 # If you use a different port (e.g. 8081) or access by IP, set HYPERDX_APP_URL so post-login redirects work:
 #   HYPERDX_APP_URL=http://${NETOPS_STACK_HOST:-localhost}:8081
 #
-# Ports:
+# Ports (published on 127.0.0.1 unless NETOPS_BIND_ADDRESS is set):
 #   8080  - HyperDX UI (or 8081 if 8080 is in use)
 #   8123  - ClickHouse HTTP (default)
 #   9363  - ClickHouse Prometheus (/metrics, /write, /read)
@@ -20,19 +20,19 @@ services:
     container_name: netops-stack-clickstack
     command: ["clickstack"]
     ports:
-      - "8080:8080"   # HyperDX UI
-      - "8123:8123"   # ClickHouse HTTP (default)
-      - "9363:9363"   # ClickHouse Prometheus remote_write/read
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
-      - "24225:24225" # Fluentd
-      - "8888:8888"   # Collector metrics
-      - "13133:13133" # Health
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:8080:8080"   # HyperDX UI
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:8123:8123"   # ClickHouse HTTP (default)
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:9363:9363"   # ClickHouse Prometheus remote_write/read
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:4317:4317"   # OTLP gRPC
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:4318:4318"   # OTLP HTTP
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:24225:24225" # Fluentd
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:8888:8888"   # Collector metrics
+      - "${NETOPS_BIND_ADDRESS:-127.0.0.1}:13133:13133" # Health
     volumes:
       - clickstack-data:/data/db
       - clickstack-ch:/var/lib/clickhouse
       - clickstack-ch-logs:/var/log/clickhouse-server
-      # Allow HTTP/native without password from Docker network and 198.18.x (e.g. host)
+      # Allow HTTP/native without password only from the host and this stack's Docker network
       - ./clickhouse/users.d/z-allow-docker-network.xml:/etc/clickhouse-server/users.d/z-allow-docker-network.xml:ro
     environment:
       - HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE=default

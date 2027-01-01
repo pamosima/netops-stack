@@ -5,7 +5,7 @@ Prometheus in netops-stack stores and serves **metrics** from gNMIc (and optiona
 ## Config
 
 - **Scrape configs:** `prometheus/prometheus.yaml` — targets for gNMIc exporter, IPFIX (when overlay is used), and other jobs.
-- **Port:** 9090 (default). Queried by Grafana and by the [NetOps MCP Server](../netops-mcp-server/README.md) Prometheus tools for AI troubleshooting.
+- **Port:** 9090, published on `127.0.0.1` only (see [Network access](../README.md#network-access)). Queried by Grafana and by the [NetOps MCP Server](../netops-mcp-server/README.md) Prometheus tools for AI troubleshooting.
 
 ## Deploy
 
