@@ -19,6 +19,7 @@ NetBox DCIM/IPAM tools (read + search only for netops use cases).
 """
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional, Union
 
 _log = logging.getLogger(__name__)
@@ -39,6 +40,9 @@ class NetBoxClient:
 
     def _url(self, endpoint: str, id: Optional[int] = None) -> str:
         e = endpoint.strip("/")
+        # Keep the request, which carries the NetBox token, below /api/.
+        if not re.fullmatch(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*", e):
+            raise ValueError("endpoint must be a NetBox API path such as dcim/sites")
         return f"{self.api}/{e}/{id}/" if id is not None else f"{self.api}/{e}/"
 
     def get(self, endpoint: str, id: Optional[int] = None, params: Optional[Dict] = None) -> Union[Dict, List]:

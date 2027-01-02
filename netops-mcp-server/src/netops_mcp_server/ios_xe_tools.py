@@ -53,10 +53,42 @@ def _sanitize(msg: str) -> str:
     return msg
 
 
+# Output filters that only change what is displayed
+DISPLAY_FILTERS = ("include", "exclude", "begin", "section", "count")
+# Output filters that write to a file or URL
+WRITING_FILTERS = ("redirect", "append", "tee")
+
+
+def _check_show_command(command: str) -> str:
+    """Return the trimmed command, or raise ValueError if it is not a plain show command."""
+    command = command.strip(" ")
+    # A line break or control character would start a second command on the device.
+    if not (command.isascii() and command.isprintable()):
+        raise ValueError("only a single line of plain text is allowed")
+    base, *filters = [part.split() for part in command.split("|")]
+    if len(base) < 2 or base[0].lower() != "show" or ">" in command:
+        raise ValueError("only show commands are allowed")
+    for position, words in enumerate(filters):
+        # IOS XE accepts shortened filter names, for example "| i" for "| include".
+        name = words[0].lower() if words else ""
+        # After the first filter, "|" can also be part of its search pattern.
+        if position == 0:
+            allowed = name and any(f.startswith(name) for f in DISPLAY_FILTERS)
+        else:
+            allowed = len(words) < 2 or not any(f.startswith(name) for f in WRITING_FILTERS)
+        if not allowed:
+            raise ValueError(f"only these output filters are allowed: {', '.join(DISPLAY_FILTERS)}")
+    return command
+
+
 def show_command(command: str, host: str) -> str:
-    """Execute a show command via SSH on an IOS-XE device. Credentials from IOS_XE_USERNAME, IOS_XE_PASSWORD."""
+    """Execute a show command via SSH on an IOS-XE device. Other commands are refused. Credentials from IOS_XE_USERNAME, IOS_XE_PASSWORD."""
     if not host:
         return "Error: host parameter is required"
+    try:
+        command = _check_show_command(command)
+    except ValueError as e:
+        return f"Error: {e}"
     if not IOS_XE_USERNAME or not IOS_XE_PASSWORD:
         return "Error: IOS_XE_USERNAME and IOS_XE_PASSWORD must be set in environment"
     try:
