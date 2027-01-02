@@ -24,6 +24,7 @@ import re
 import time
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Union
+from urllib.parse import quote, unquote
 
 import httpx
 
@@ -93,8 +94,21 @@ def _validate_path(file_path: str) -> Optional[str]:
     return None
 
 
+def _validate_artifact_path(artifact_path: str) -> Optional[str]:
+    """The path becomes part of the URL, so it must not leave the artifacts of the job."""
+    unsafe_segment = any(segment in ("", ".", "..") for segment in artifact_path.split("/"))
+    if unsafe_segment or not artifact_path.isprintable() or any(c in artifact_path for c in "%?#\\"):
+        return f"Invalid artifact_path: {artifact_path!r}"
+    return None
+
+
 def _encode_path(p: str) -> str:
-    return p.replace("/", "%2F").replace(".", "%2E")
+    return quote(p, safe="").replace(".", "%2E")
+
+
+def _encode_project(project: str) -> str:
+    """Accept a numeric ID, "group/repo" or the encoded form "group%2Frepo"."""
+    return _encode_path(unquote(project))
 
 
 def _norm_project_id(project_id: Optional[Union[str, int]]) -> Optional[str]:
@@ -148,8 +162,8 @@ def trigger_gitlab_pipeline(
     data: Dict[str, Any] = {"ref": ref}
     if filtered:
         data["variables"] = [{"key": k, "value": v} for k, v in filtered.items()]
-    logger.debug("gitlab trigger: path=projects/%s/pipeline data_keys=%s", _encode_path(project), list(data.keys()))
-    result = _req("POST", f"projects/{_encode_path(project)}/pipeline", json_data=data)
+    logger.debug("gitlab trigger: path=projects/%s/pipeline data_keys=%s", _encode_project(project), list(data.keys()))
+    result = _req("POST", f"projects/{_encode_project(project)}/pipeline", json_data=data)
     if not result["success"]:
         logger.warning("gitlab trigger api failed: error=%s", result.get("error", "")[:300])
         return result
@@ -163,11 +177,11 @@ def get_gitlab_pipeline_status(project_id: Optional[Union[str, int]] = None, pip
     project = _norm_project_id(project_id) or GITLAB_DEFAULT_PROJECT_ID
     if not project or not pipeline_id:
         return {"success": False, "error": "project_id and pipeline_id required"}
-    result = _req("GET", f"projects/{_encode_path(project)}/pipelines/{pipeline_id}")
+    result = _req("GET", f"projects/{_encode_project(project)}/pipelines/{pipeline_id}")
     if not result["success"]:
         return result
     p = result["data"]
-    jobs_r = _req("GET", f"projects/{_encode_path(project)}/pipelines/{pipeline_id}/jobs")
+    jobs_r = _req("GET", f"projects/{_encode_project(project)}/pipelines/{pipeline_id}/jobs")
     jobs = []
     if jobs_r["success"] and jobs_r.get("data"):
         jobs = [{"id": j.get("id"), "name": j.get("name"), "status": j.get("status"), "stage": j.get("stage")} for j in jobs_r["data"]]
@@ -179,7 +193,7 @@ def get_gitlab_job_logs(project_id: Optional[Union[str, int]] = None, job_id: in
     project = _norm_project_id(project_id) or GITLAB_DEFAULT_PROJECT_ID
     if not project or not job_id:
         return {"success": False, "error": "project_id and job_id required"}
-    result = _req("GET", f"projects/{_encode_path(project)}/jobs/{job_id}/trace", raw_response=True)
+    result = _req("GET", f"projects/{_encode_project(project)}/jobs/{job_id}/trace", raw_response=True)
     if not result["success"]:
         return result
     logs = result.get("data") or ""
@@ -198,12 +212,15 @@ def get_gitlab_job_artifact(
     if not project or not job_id:
         return {"success": False, "error": "project_id and job_id required"}
     if artifact_path:
+        path_err = _validate_artifact_path(artifact_path)
+        if path_err:
+            return {"success": False, "error": path_err}
         # GitLab API: GET /projects/:id/jobs/:job_id/artifacts/*artifact_path (path as segments, not encoded)
-        result = _req("GET", f"projects/{_encode_path(project)}/jobs/{job_id}/artifacts/{artifact_path}", raw_response=True)
+        result = _req("GET", f"projects/{_encode_project(project)}/jobs/{job_id}/artifacts/{artifact_path}", raw_response=True)
         if not result["success"]:
             return result
         return {"success": True, "job_id": job_id, "artifact_path": artifact_path, "content": result["data"]}
-    result = _req("GET", f"projects/{_encode_path(project)}/jobs/{job_id}")
+    result = _req("GET", f"projects/{_encode_project(project)}/jobs/{job_id}")
     if not result["success"]:
         return result
     job = result["data"]
@@ -223,7 +240,7 @@ def play_gitlab_job(
     project = _norm_project_id(project_id) or GITLAB_DEFAULT_PROJECT_ID
     if not project or not job_id:
         return {"success": False, "error": "project_id and job_id required"}
-    result = _req("POST", f"projects/{_encode_path(project)}/jobs/{job_id}/play", json_data={})
+    result = _req("POST", f"projects/{_encode_project(project)}/jobs/{job_id}/play", json_data={})
     if not result["success"]:
         return result
     job = result.get("data") or {}
@@ -256,7 +273,7 @@ def list_gitlab_pipelines(project_id: Optional[Union[str, int]] = None, per_page
     params = {"per_page": min(per_page, 100)}
     if status:
         params["status"] = status
-    result = _req("GET", f"projects/{_encode_path(project)}/pipelines", params=params)
+    result = _req("GET", f"projects/{_encode_project(project)}/pipelines", params=params)
     if not result["success"]:
         return result
     pipelines = [{"id": p.get("id"), "status": p.get("status"), "ref": p.get("ref"), "web_url": p.get("web_url")} for p in result["data"]]
@@ -276,7 +293,7 @@ def get_gitlab_repository_file(
     if path_err:
         return {"success": False, "error": path_err}
     enc = _encode_path(file_path)
-    result = _req("GET", f"projects/{_encode_path(project)}/repository/files/{enc}", params={"ref": ref})
+    result = _req("GET", f"projects/{_encode_project(project)}/repository/files/{enc}", params={"ref": ref})
     if not result["success"]:
         return result
     fd = result["data"]
@@ -319,7 +336,7 @@ def update_gitlab_repository_file(
     encoded = b64.b64encode(content.encode("utf-8")).decode("ascii")
     body = {"branch": branch, "content": encoded, "commit_message": commit_message, "encoding": "base64"}
     enc = _encode_path(file_path)
-    base = f"projects/{_encode_path(project)}/repository/files/{enc}"
+    base = f"projects/{_encode_project(project)}/repository/files/{enc}"
 
     # Check if file exists: GET with ref=branch
     get_result = _req("GET", base, params={"ref": branch})
