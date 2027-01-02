@@ -41,6 +41,7 @@ Set in `.env` or the environment. Only set the backends you use.
 | `GITLAB_URL`, `GITLAB_TOKEN` | GitLab tools | `https://gitlab.com`, `glpat-...` |
 | `IOS_XE_USERNAME`, `IOS_XE_PASSWORD` | IOS-XE tools | Device SSH credentials |
 | `IOS_XE_READ_ONLY` | Optional | Default `true` (show only, no config_command) |
+| `IOS_XE_ALLOWED_HOSTS` | Recommended | Devices that may receive the SSH password: names, IP addresses or networks, separated by commas. Default empty: every address the AI assistant names |
 | `MCP_HOST`, `MCP_PORT` | Server bind | Default `127.0.0.1`, `8010` |
 | `MCP_API_TOKEN` | Required when `MCP_HOST` is non-loopback | Bearer token for inbound MCP API auth |
 | `GITLAB_ENABLE_WRITES` | Optional | Default `false`; set `true` to allow pipeline triggers/manual jobs/repo updates |
