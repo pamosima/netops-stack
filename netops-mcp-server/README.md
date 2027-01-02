@@ -10,7 +10,7 @@ Single combined MCP server for **netops-stack** with **under 50 tools**, **GitLa
 | Prometheus | `prometheus_` | 5  | Metrics: query_prometheus, query_prometheus_range, list_metric_names, get_targets, suggest_queries |
 | ClickHouse | `clickhouse_` | 5  | Syslog: query_syslog, query_clickhouse (allowlisted templates only), get_syslog_hosts, get_severity_stats, get_recent_errors |
 | GitLab     | `gitlab_`  | 8    | CI/CD: trigger pipeline, status, job logs, artifacts, list projects/pipelines, get/update repo file |
-| IOS-XE     | `ios_xe_`  | 1–2  | Device: show_command; config_command (disabled if `IOS_XE_READ_ONLY=true`) |
+| IOS-XE     | `ios_xe_`  | 1–2  | Device: show_command (show commands only); config_command (disabled if `IOS_XE_READ_ONLY=true`) |
 | **Flows**  | `flow_`    | 6    | **flow_run_troubleshoot_flow**, **flow_run_rollback_flow**, **flow_run_apply_flow** (configuration flow: upload desired config → dry-run). **flow_trigger_collect_pipeline**, **flow_trigger_apply_pipeline(target_host)**, **flow_trigger_rollback_pipeline(target_host)** — one tool per pipeline. |
 
 **Total: 29–30 tools.** NetBox is trimmed to read/search only (no create/update/delete/scripts) for troubleshooting and config flows.
@@ -41,6 +41,7 @@ Set in `.env` or the environment. Only set the backends you use.
 | `GITLAB_URL`, `GITLAB_TOKEN` | GitLab tools | `https://gitlab.com`, `glpat-...` |
 | `IOS_XE_USERNAME`, `IOS_XE_PASSWORD` | IOS-XE tools | Device SSH credentials |
 | `IOS_XE_READ_ONLY` | Optional | Default `true` (show only, no config_command) |
+| `IOS_XE_ALLOWED_HOSTS` | Recommended | Devices that may receive the SSH password: names, IP addresses or networks, separated by commas. Default empty: every address the AI assistant names |
 | `MCP_HOST`, `MCP_PORT` | Server bind | Default `127.0.0.1`, `8010` |
 | `MCP_API_TOKEN` | Required when `MCP_HOST` is non-loopback | Bearer token for inbound MCP API auth |
 | `GITLAB_ENABLE_WRITES` | Optional | Default `false`; set `true` to allow pipeline triggers/manual jobs/repo updates |
