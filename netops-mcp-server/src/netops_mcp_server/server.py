@@ -97,6 +97,11 @@ if not _is_loopback_host(MCP_HOST):
             "Use loopback (127.0.0.1/localhost) for local-only access, or configure "
             "a strong token for remote access."
         )
+    if MCP_API_TOKEN == "change-me-if-exposed" or MCP_API_TOKEN.startswith("#"):
+        raise RuntimeError(
+            "MCP_API_TOKEN is still the example value or a comment from .env. "
+            "Set a random token, for example from: openssl rand -hex 24"
+        )
     mcp.add_middleware(McpApiTokenMiddleware(MCP_API_TOKEN))
 
 # Register all tools with domain prefix (total < 50)
